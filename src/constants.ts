@@ -102,10 +102,8 @@ export const SINGLE_VALUE_REQUIRED = 'must contain exactly one value'
 
 export const HTTP_URL_PREFIX = /^https?:\/\//i
 export const INVALID_IPV6_HOST_CHARACTERS = /[/?#\\\s]/
-export const VALID_CONTENT_LENGTH = /^[ \t]*\d+[ \t]*$/
 export const HTML_PREFIX = /^\s*</
 export const JSON_MEDIA_TYPE = /\bjson\b/i
-export const QUOTED_ETAG_PREFIX = /^(W\/)?"/
 
 export const IDEMPOTENT_METHODS = Object.freeze([METHOD.get, METHOD.head, 'PUT', 'DELETE', 'OPTIONS', 'TRACE'])
 export const REFERER_HEADER = HEADER.referer.toLowerCase()

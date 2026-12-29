@@ -1,3 +1,4 @@
+import { forwardedProtocol, searchValue } from './header-values.js'
 import { inspect } from 'node:util'
 import { isIP } from 'node:net'
 import { URL, format as stringify } from 'node:url'
@@ -114,7 +115,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
 
   set querystring (str: string) {
     const url = parseRequest(this.req)
-    if (url.search === (str === '' ? null : `${QUERY_PREFIX}${str}`)) return
+    if (url.search === (searchValue(str))) return
 
     url.search = str
     url.path = null
@@ -223,7 +224,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
     if (!proto) return HTTP
     const forwarded = splitCommaSeparatedValues(proto).find(value => value)
     const normalized = forwarded && forwarded.toLowerCase()
-    return normalized === HTTPS || normalized === HTTP ? normalized : HTTP
+    return forwardedProtocol(normalized)
   },
 
   get secure () {

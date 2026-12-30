@@ -1,9 +1,7 @@
 # VerifyScript case study
 
-From the root of this checkout, run the VerifyScript CLI.
-
 ```sh
-vsc check -p tsconfig.verifyscript.json
+npm run verify
 ```
 
 The study moves media type parsing and extracts request and response decisions into a module with no server dependencies. The two limited splits use the first separator index and a slice. Header regexes are local so the verifier can use their patterns. The proof of content length checks acceptance and rejection examples, not the number parsed.

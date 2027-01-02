@@ -125,7 +125,7 @@
     "tinybench": "6.2.6",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2",
-    "verifyscript": "0.0.24"
+    "verifyscript": "0.0.26"
   },
   "engines": {
     "node": ">= 18"

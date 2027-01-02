@@ -1,3 +1,4 @@
+import { formatETag, redirectMessage, validStatus, requestOrigin } from './header-values.js'
 import { inspect } from 'node:util'
 import assert from 'node:assert'
 import type { OutgoingHttpHeader, ServerResponse } from 'node:http'
@@ -17,8 +18,8 @@ import { contentType as getType } from 'mime-types'
 import {
   BODY_TYPE, CLOSE_EVENT, DECIMAL_RADIX, DEFAULT_BACK_URL, ERROR_EVENT, HEADER, HTML_CONTENT_TYPE, HTML_PREFIX,
   HTTP_1_1, HTTP_2, HTTP_URL_PREFIX, INVALID_STATUS_PREFIX, INVALID_STATUS_TYPE, JSON_CONTENT_TYPE, JSON_MEDIA_TYPE,
-  JSON_NULL, MAX_STATUS_CODE, METHOD, MIN_STATUS_CODE, QUOTED_ETAG_PREFIX, RESPONSE_JSON_KEYS,
-  PROTOCOL_SEPARATOR, REDIRECT_MESSAGE_PREFIX, SET_COOKIE_HEADER, SINGLE_VALUE_REQUIRED, STATUS, TEXT_CONTENT_TYPE
+  JSON_NULL, METHOD, RESPONSE_JSON_KEYS,
+  SET_COOKIE_HEADER, SINGLE_VALUE_REQUIRED, STATUS, TEXT_CONTENT_TYPE
 } from './constants.js'
 import type { Cleanup, Context, HeaderEntry, HeaderValue, KoaResponse, ResponsePrototype } from './types.js'
 import { getMediaType, isFetchResponse, isReadableStream, isStream, normalizeHeader, only } from './utils.js'
@@ -48,7 +49,7 @@ const response: ResponsePrototype & ThisType<KoaResponse> = {
     if (this.headerSent) return
 
     assert(Number.isInteger(code), INVALID_STATUS_TYPE)
-    assert(code >= MIN_STATUS_CODE && code <= MAX_STATUS_CODE, `${INVALID_STATUS_PREFIX}${code}`)
+    assert(validStatus(code), `${INVALID_STATUS_PREFIX}${code}`)
     this._explicitStatus = true
     this.res.statusCode = code
     if (this.req.httpVersionMajor < HTTP_2) this.res.statusMessage = statuses.message[code]!
@@ -132,13 +133,13 @@ const response: ResponsePrototype & ThisType<KoaResponse> = {
     const html = this.ctx.accepts(BODY_TYPE.html)
     const target = html ? escape(url) : url
     this.type = html ? HTML_CONTENT_TYPE : TEXT_CONTENT_TYPE
-    this.body = `${REDIRECT_MESSAGE_PREFIX}${target}.`
+    this.body = redirectMessage(target)
   },
 
   back (alt?: string) {
     const referrer = this.ctx.get(HEADER.referrer)
     if (referrer && this.ctx.host) {
-      const ctxUrl = new URL(`${this.ctx.protocol}${PROTOCOL_SEPARATOR}${this.ctx.host}`)
+      const ctxUrl = new URL(requestOrigin(this.ctx.protocol, this.ctx.host))
       const url = new URL(referrer, ctxUrl)
       if (url.origin === ctxUrl.origin) {
         this.redirect(referrer)
@@ -176,8 +177,7 @@ const response: ResponsePrototype & ThisType<KoaResponse> = {
   },
 
   set etag (val: string) {
-    if (!QUOTED_ETAG_PREFIX.test(val)) val = `"${val}"`
-    this.set(HEADER.etag, val)
+    this.set(HEADER.etag, formatETag(val))
   },
 
   get etag (): string | undefined {

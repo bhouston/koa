@@ -1,3 +1,4 @@
+import { forwardedProtocol, searchValue, normalizeDomain, ipLiteral, freshMethod, freshStatus, hostWithoutPort, requestOrigin, parseContentLength } from './header-values.js'
 import { inspect } from 'node:util'
 import { isIP } from 'node:net'
 import { URL, format as stringify } from 'node:url'
@@ -9,11 +10,10 @@ import typeis from 'type-is'
 import fresh from 'fresh'
 
 import {
-  DECIMAL_RADIX, DOMAIN_SEPARATOR, HEADER, HEADER_LIST_SEPARATOR, HOST_PORT_SEPARATOR,
+  DOMAIN_SEPARATOR, HEADER, HEADER_LIST_SEPARATOR,
   HOST_USERINFO_SEPARATOR, HTTP, HTTPS, HTTP_2, HTTP_ORIGIN_PREFIX, HTTP_URL_PREFIX,
-  IDEMPOTENT_METHODS, INVALID_IPV6_HOST_CHARACTERS, IP, IPV6_OPEN_BRACKET, METHOD,
-  PROTOCOL_SEPARATOR, QUERY_PREFIX, REFERER_HEADER, REFERRER_HEADER, REQUEST_JSON_KEYS,
-  STATUS, VALID_CONTENT_LENGTH
+  IDEMPOTENT_METHODS, INVALID_IPV6_HOST_CHARACTERS, IP, IPV6_OPEN_BRACKET,
+  QUERY_PREFIX, REFERER_HEADER, REFERRER_HEADER, REQUEST_JSON_KEYS
 } from './constants.js'
 import { parse as parseQuery, stringify as stringifyQuery } from './search-params.js'
 import type { EmptyURL, KoaRequest, Negotiate, NegotiationArgs, NegotiationMethod, NodeRequest, ParsedQuery, QueryInput, RequestPrototype } from './types.js'
@@ -114,7 +114,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
 
   set querystring (str: string) {
     const url = parseRequest(this.req)
-    if (url.search === (str === '' ? null : `${QUERY_PREFIX}${str}`)) return
+    if (url.search === searchValue(str)) return
 
     url.search = str
     url.path = null
@@ -157,7 +157,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
     if (hasInvalidIPv6Characters) return ''
     try {
       if (isIPv6) return new URL(`${HTTP_ORIGIN_PREFIX}${host}`).hostname
-      return host.split(HOST_PORT_SEPARATOR, 1)[0]
+      return hostWithoutPort(host)
     } catch {
       return ''
     }
@@ -179,9 +179,9 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
     const method = this.method
     const status = this.ctx.status
 
-    if (method !== METHOD.get && method !== METHOD.head) return false
+    if (!freshMethod(method)) return false
 
-    if ((status >= STATUS.ok && status < STATUS.multipleChoices) || status === STATUS.notModified) {
+    if (freshStatus(status)) {
       const validators: Pick<OutgoingHttpHeaders, 'etag' | 'last-modified'> = this.response.header
       return fresh(this.header, validators)
     }
@@ -212,8 +212,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
 
   get length () {
     const len = this.get(HEADER.contentLength)
-    if (len === '') return
-    return VALID_CONTENT_LENGTH.test(String(len)) ? Number.parseInt(len, DECIMAL_RADIX) : undefined
+    return parseContentLength(len)
   },
 
   get protocol () {
@@ -223,7 +222,7 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
     if (!proto) return HTTP
     const forwarded = splitCommaSeparatedValues(proto).find(value => value)
     const normalized = forwarded && forwarded.toLowerCase()
-    return normalized === HTTPS || normalized === HTTP ? normalized : HTTP
+    return forwardedProtocol(normalized)
   },
 
   get secure () {
@@ -256,10 +255,9 @@ const request: RequestPrototype & ThisType<KoaRequest> = {
   get subdomains () {
     const offset = this.app.subdomainOffset
     const hostname = this.hostname
-    const domain = hostname.endsWith(DOMAIN_SEPARATOR) ? hostname.slice(0, -1) : hostname
+    const domain = normalizeDomain(hostname)
     if (!domain) return []
-    const isIPv6 = domain[0] === IPV6_OPEN_BRACKET
-    const ip = isIPv6 ? domain.slice(1, -1) : domain
+    const ip = ipLiteral(domain)
     if (isIP(ip)) return []
     const subdomains = domain
       .split(DOMAIN_SEPARATOR)
@@ -332,7 +330,7 @@ function parseRequest (req: NodeRequest) {
 
 function getRequestHref (request: KoaRequest, originalUrl: string) {
   if (HTTP_URL_PREFIX.test(originalUrl)) return originalUrl
-  const href = request.protocol + PROTOCOL_SEPARATOR + request.host + originalUrl
+  const href = requestOrigin(request.protocol, request.host) + originalUrl
   return href
 }
 

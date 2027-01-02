@@ -1,7 +1,7 @@
 import { Stream, type Readable } from 'node:stream'
 import { format, inspect } from 'node:util'
 import {
-  ERROR_INSPECT_OPTIONS, ERROR_TAG, MEDIA_TYPE_PARAMETER_SEPARATOR, NON_ERROR_MESSAGE,
+  ERROR_INSPECT_OPTIONS, ERROR_TAG, NON_ERROR_MESSAGE,
   NON_ERROR_PREFIX, SINGLE_VALUE_HEADERS, STREAM_FLAGS, STREAM_METHODS
 } from './constants.js'
 import type { HeaderEntry, HeaderValue, KoaError } from './types.js'
@@ -29,10 +29,7 @@ export function normalizeHeader (field: string, value: HeaderValue): HeaderEntry
   if (item !== undefined && !Array.isArray(item)) return [field, item]
 }
 
-export function getMediaType (contentType: string | undefined): string {
-  if (!contentType) return ''
-  return contentType.split(MEDIA_TYPE_PARAMETER_SEPARATOR, 1)[0]
-}
+export { getMediaType } from './header-values.js'
 
 export function isNativeError (value: unknown): value is Error {
   try {
